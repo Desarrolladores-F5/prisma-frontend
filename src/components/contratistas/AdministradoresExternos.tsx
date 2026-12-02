@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -33,7 +32,7 @@ interface Props {
   empresaNombre: string;
 }
 
-interface FormularioAdministrador {
+interface FormularioRegistro {
   rut: string;
   nombre: string;
   apellido: string;
@@ -43,7 +42,14 @@ interface FormularioAdministrador {
   confirmarContrasena: string;
 }
 
-const formularioInicial: FormularioAdministrador = {
+interface FormularioEdicion {
+  nombre: string;
+  apellido: string;
+  correo: string;
+  telefono: string;
+}
+
+const registroInicial: FormularioRegistro = {
   rut: '',
   nombre: '',
   apellido: '',
@@ -53,7 +59,7 @@ const formularioInicial: FormularioAdministrador = {
   confirmarContrasena: '',
 };
 
-function obtenerConfiguracionApi(): {
+function configuracionApi(): {
   apiUrl: string;
   token: string;
 } {
@@ -88,19 +94,62 @@ async function verificarRespuesta(
   }
 
   if (!respuesta.ok) {
-    const datos: unknown = await respuesta.json()
+    const datos: unknown = await respuesta
+      .json()
       .catch(() => null);
 
-    const mensaje =
+    if (
       typeof datos === 'object' &&
       datos !== null &&
       'mensaje' in datos &&
       typeof datos.mensaje === 'string'
-        ? datos.mensaje
-        : `${mensajeAlternativo} (HTTP ${respuesta.status}).`;
+    ) {
+      throw new Error(datos.mensaje);
+    }
 
-    throw new Error(mensaje);
+    throw new Error(
+      `${mensajeAlternativo} (HTTP ${respuesta.status}).`
+    );
   }
+}
+
+function validarDatosPersonales(
+  datos: FormularioEdicion
+): FormularioEdicion {
+  const nombre = datos.nombre.trim();
+  const apellido = datos.apellido.trim();
+  const correo = datos.correo.trim().toLowerCase();
+  const telefono = datos.telefono.trim();
+
+  if (!nombre || !apellido || !correo) {
+    throw new Error(
+      'Nombre, apellido y correo son obligatorios.'
+    );
+  }
+
+  if (
+    nombre.length > 150 ||
+    apellido.length > 150 ||
+    correo.length > 254 ||
+    telefono.length > 50
+  ) {
+    throw new Error(
+      'Uno o más campos superan la longitud permitida.'
+    );
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+    throw new Error(
+      'Ingresa un correo electrónico válido.'
+    );
+  }
+
+  return {
+    nombre,
+    apellido,
+    correo,
+    telefono,
+  };
 }
 
 export default function AdministradoresExternos({
@@ -117,28 +166,51 @@ export default function AdministradoresExternos({
   const [actualizacion, setActualizacion] = useState(0);
 
   const [
-    mostrarFormulario,
-    setMostrarFormulario,
+    mostrarRegistro,
+    setMostrarRegistro,
   ] = useState(false);
 
-  const [
-    formulario,
-    setFormulario,
-  ] = useState<FormularioAdministrador>(
-    formularioInicial
-  );
+  const [registro, setRegistro] =
+    useState<FormularioRegistro>({
+      ...registroInicial,
+    });
 
-  const [guardando, setGuardando] = useState(false);
-  const [errorRegistro, setErrorRegistro] = useState('');
-  const [avisoRegistro, setAvisoRegistro] = useState('');
+  const [guardandoRegistro, setGuardandoRegistro] =
+    useState(false);
+
+  const [errorRegistro, setErrorRegistro] =
+    useState('');
+
+  const [aviso, setAviso] = useState('');
+
+  const [
+    administradorEnEdicion,
+    setAdministradorEnEdicion,
+  ] = useState<AdministradorExterno | null>(null);
+
+  const [edicion, setEdicion] =
+    useState<FormularioEdicion>({
+      nombre: '',
+      apellido: '',
+      correo: '',
+      telefono: '',
+    });
+
+  const [guardandoEdicion, setGuardandoEdicion] =
+    useState(false);
+
+  const [errorEdicion, setErrorEdicion] =
+    useState('');
+
+  const ocupado =
+    guardandoRegistro || guardandoEdicion;
 
   useEffect(() => {
     const controlador = new AbortController();
 
-    async function cargarAdministradores() {
+    async function cargar() {
       setCargando(true);
       setError('');
-      setAdministradores([]);
 
       try {
         if (
@@ -149,7 +221,7 @@ export default function AdministradoresExternos({
         }
 
         const { apiUrl, token } =
-          obtenerConfiguracionApi();
+          configuracionApi();
 
         const respuesta = await fetch(
           `${apiUrl}/api/empresas-externas/administradores/${empresaId}`,
@@ -173,7 +245,7 @@ export default function AdministradoresExternos({
           await respuesta.json();
 
         if (
-          datos.empresaId !== empresaId ||
+          Number(datos.empresaId) !== empresaId ||
           !Array.isArray(datos.administradores)
         ) {
           throw new Error(
@@ -189,7 +261,7 @@ export default function AdministradoresExternos({
           setError(
             err instanceof Error
               ? err.message
-              : 'No fue posible cargar los administradores externos.'
+              : 'No fue posible cargar administradores.'
           );
         }
       } finally {
@@ -199,16 +271,16 @@ export default function AdministradoresExternos({
       }
     }
 
-    void cargarAdministradores();
+    void cargar();
 
     return () => controlador.abort();
   }, [empresaId, actualizacion]);
 
-  function actualizarCampo(
-    campo: keyof FormularioAdministrador,
+  function actualizarRegistro(
+    campo: keyof FormularioRegistro,
     valor: string
   ) {
-    setFormulario(actual => ({
+    setRegistro(actual => ({
       ...actual,
       [campo]: valor,
     }));
@@ -216,102 +288,78 @@ export default function AdministradoresExternos({
     setErrorRegistro('');
   }
 
-  function cerrarFormulario() {
-    if (guardando) return;
+  function cerrarRegistro() {
+    if (ocupado) return;
 
-    setMostrarFormulario(false);
-    setFormulario({ ...formularioInicial });
+    setMostrarRegistro(false);
+    setRegistro({ ...registroInicial });
     setErrorRegistro('');
   }
 
-  async function registrarAdministrador(
+  function abrirRegistro() {
+    if (ocupado) return;
+
+    setAdministradorEnEdicion(null);
+    setErrorEdicion('');
+    setAviso('');
+    setRegistro({ ...registroInicial });
+    setErrorRegistro('');
+    setMostrarRegistro(true);
+  }
+
+  async function registrar(
     evento: FormEvent<HTMLFormElement>
   ) {
     evento.preventDefault();
 
-    if (guardando) return;
+    if (ocupado) return;
 
     setErrorRegistro('');
-    setAvisoRegistro('');
-
-    if (
-      !Number.isSafeInteger(empresaId) ||
-      empresaId <= 0
-    ) {
-      setErrorRegistro('Empresa inválida.');
-      return;
-    }
-
-    const rut = formulario.rut.trim();
-    const nombre = formulario.nombre.trim();
-    const apellido = formulario.apellido.trim();
-    const correo = formulario.correo.trim().toLowerCase();
-    const telefono = formulario.telefono.trim();
-
-    const contrasena = formulario.contrasena;
-    const confirmar = formulario.confirmarContrasena;
-
-    if (
-      !rut ||
-      !nombre ||
-      !apellido ||
-      !correo ||
-      !contrasena
-    ) {
-      setErrorRegistro(
-        'Completa todos los campos obligatorios.'
-      );
-      return;
-    }
-
-    if (
-      rut.length > 30 ||
-      nombre.length > 150 ||
-      apellido.length > 150 ||
-      correo.length > 254 ||
-      telefono.length > 50
-    ) {
-      setErrorRegistro(
-        'Uno o más campos superan la longitud permitida.'
-      );
-      return;
-    }
-
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)
-    ) {
-      setErrorRegistro(
-        'Ingresa un correo electrónico válido.'
-      );
-      return;
-    }
-
-    if (contrasena.length < 12) {
-      setErrorRegistro(
-        'La contraseña debe tener al menos 12 caracteres.'
-      );
-      return;
-    }
-
-    if (contrasena.length > 1024) {
-      setErrorRegistro(
-        'La contraseña supera la longitud permitida.'
-      );
-      return;
-    }
-
-    if (contrasena !== confirmar) {
-      setErrorRegistro(
-        'Las contraseñas no coinciden.'
-      );
-      return;
-    }
-
-    setGuardando(true);
+    setAviso('');
 
     try {
+      if (
+        !Number.isSafeInteger(empresaId) ||
+        empresaId <= 0
+      ) {
+        throw new Error('Empresa inválida.');
+      }
+
+      const datos = validarDatosPersonales({
+        nombre: registro.nombre,
+        apellido: registro.apellido,
+        correo: registro.correo,
+        telefono: registro.telefono,
+      });
+
+      const rut = registro.rut.trim();
+
+      if (!rut || rut.length > 30) {
+        throw new Error('Ingresa un RUT válido.');
+      }
+
+      if (
+        registro.contrasena.length < 12 ||
+        registro.contrasena.length > 1024
+      ) {
+        throw new Error(
+          'La contraseña debe tener entre 12 y 1024 caracteres.'
+        );
+      }
+
+      if (
+        registro.contrasena !==
+        registro.confirmarContrasena
+      ) {
+        throw new Error(
+          'Las contraseñas no coinciden.'
+        );
+      }
+
+      setGuardandoRegistro(true);
+
       const { apiUrl, token } =
-        obtenerConfiguracionApi();
+        configuracionApi();
 
       const respuesta = await fetch(
         `${apiUrl}/api/empresas-externas/administradores`,
@@ -325,50 +373,51 @@ export default function AdministradoresExternos({
           body: JSON.stringify({
             contratistaEmpresaId: empresaId,
             rut,
-            nombre,
-            apellido,
-            correo,
-            contraseña: contrasena,
-            ...(telefono ? { telefono } : {}),
+            ...datos,
+            contraseña: registro.contrasena,
+            ...(datos.telefono
+              ? { telefono: datos.telefono }
+              : {}),
           }),
         }
       );
 
       await verificarRespuesta(
         respuesta,
-        'No fue posible registrar el administrador externo'
+        'No fue posible registrar el administrador'
       );
 
       if (respuesta.status !== 201) {
         throw new Error(
-          'No se confirmó el registro. Actualiza el listado antes de intentar nuevamente.'
+          'No se confirmó el registro. Actualiza el listado antes de reintentar.'
         );
       }
 
-      const datos: unknown = await respuesta.json();
+      const resultado: unknown =
+        await respuesta.json();
 
       if (
-        typeof datos !== 'object' ||
-        datos === null ||
-        !('usuarioId' in datos) ||
-        typeof datos.usuarioId !== 'number' ||
-        !('empresaId' in datos) ||
-        datos.empresaId !== empresaId ||
-        !('rolId' in datos) ||
-        datos.rolId !== 4 ||
-        !('perfil' in datos) ||
-        datos.perfil !== 'administrador_externo'
+        typeof resultado !== 'object' ||
+        resultado === null ||
+        !('usuarioId' in resultado) ||
+        !Number.isSafeInteger(resultado.usuarioId) ||
+        !('empresaId' in resultado) ||
+        resultado.empresaId !== empresaId ||
+        !('rolId' in resultado) ||
+        resultado.rolId !== 4 ||
+        !('perfil' in resultado) ||
+        resultado.perfil !== 'administrador_externo'
       ) {
         throw new Error(
-          'El servidor confirmó una respuesta inesperada. Actualiza el listado para comprobar el registro.'
+          'Respuesta inesperada del servidor. Actualiza el listado antes de reintentar.'
         );
       }
 
-      setFormulario({ ...formularioInicial });
-      setMostrarFormulario(false);
+      setRegistro({ ...registroInicial });
+      setMostrarRegistro(false);
 
-      setAvisoRegistro(
-        `Administrador externo ${nombre} ${apellido} registrado correctamente.`
+      setAviso(
+        `Administrador ${datos.nombre} ${datos.apellido} registrado correctamente.`
       );
 
       setActualizacion(valor => valor + 1);
@@ -376,10 +425,140 @@ export default function AdministradoresExternos({
       setErrorRegistro(
         err instanceof Error
           ? err.message
-          : 'No fue posible registrar el administrador externo.'
+          : 'No fue posible registrar el administrador.'
       );
     } finally {
-      setGuardando(false);
+      setGuardandoRegistro(false);
+    }
+  }
+
+  function abrirEdicion(
+    administrador: AdministradorExterno
+  ) {
+    if (ocupado) return;
+
+    setMostrarRegistro(false);
+    setRegistro({ ...registroInicial });
+    setErrorRegistro('');
+    setAviso('');
+
+    setAdministradorEnEdicion(administrador);
+
+    setEdicion({
+      nombre: administrador.nombre,
+      apellido: administrador.apellido,
+      correo: administrador.correo,
+      telefono: administrador.telefono ?? '',
+    });
+
+    setErrorEdicion('');
+  }
+
+  function cerrarEdicion() {
+    if (ocupado) return;
+
+    setAdministradorEnEdicion(null);
+    setErrorEdicion('');
+  }
+
+  async function guardarEdicion(
+    evento: FormEvent<HTMLFormElement>
+  ) {
+    evento.preventDefault();
+
+    if (ocupado || !administradorEnEdicion) {
+      return;
+    }
+
+    setErrorEdicion('');
+    setAviso('');
+
+    try {
+      if (
+        !Number.isSafeInteger(empresaId) ||
+        empresaId <= 0 ||
+        !Number.isSafeInteger(administradorEnEdicion.id) ||
+        administradorEnEdicion.id <= 0
+      ) {
+        throw new Error(
+          'Identificadores de edición inválidos.'
+        );
+      }
+
+      const datos = validarDatosPersonales(edicion);
+
+      setGuardandoEdicion(true);
+
+      const { apiUrl, token } =
+        configuracionApi();
+
+      const respuesta = await fetch(
+        `${apiUrl}/api/empresas-externas/administradores/${empresaId}/${administradorEnEdicion.id}`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            nombre: datos.nombre,
+            apellido: datos.apellido,
+            correo: datos.correo,
+            telefono: datos.telefono || null,
+          }),
+        }
+      );
+
+      await verificarRespuesta(
+        respuesta,
+        'No fue posible editar el administrador'
+      );
+
+      const resultado: unknown =
+        await respuesta.json();
+
+      if (
+        typeof resultado !== 'object' ||
+        resultado === null ||
+        !('administrador' in resultado) ||
+        typeof resultado.administrador !== 'object' ||
+        resultado.administrador === null
+      ) {
+        throw new Error(
+          'Respuesta inesperada. Actualiza el listado para comprobar los cambios.'
+        );
+      }
+
+      const administrador =
+        resultado.administrador as Record<string, unknown>;
+
+      if (
+        administrador.usuarioId !== administradorEnEdicion.id ||
+        administrador.empresaId !== empresaId ||
+        administrador.rolId !== 4 ||
+        administrador.perfil !== 'administrador_externo'
+      ) {
+        throw new Error(
+          'No se pudo verificar la confirmación. Actualiza el listado antes de reintentar.'
+        );
+      }
+
+      setAdministradorEnEdicion(null);
+
+      setAviso(
+        'Administrador externo actualizado correctamente.'
+      );
+
+      setActualizacion(valor => valor + 1);
+    } catch (err: unknown) {
+      setErrorEdicion(
+        err instanceof Error
+          ? err.message
+          : 'No fue posible editar el administrador.'
+      );
+    } finally {
+      setGuardandoEdicion(false);
     }
   }
 
@@ -399,9 +578,9 @@ export default function AdministradoresExternos({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={cargando || guardando}
+            disabled={cargando || ocupado}
             onClick={() => {
-              setAvisoRegistro('');
+              setAviso('');
               setActualizacion(valor => valor + 1);
             }}
             className="rounded border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
@@ -411,56 +590,45 @@ export default function AdministradoresExternos({
 
           <button
             type="button"
-            disabled={guardando}
+            disabled={ocupado}
             onClick={() => {
-              if (mostrarFormulario) {
-                cerrarFormulario();
+              if (mostrarRegistro) {
+                cerrarRegistro();
               } else {
-                setFormulario({
-                  ...formularioInicial,
-                });
-
-                setErrorRegistro('');
-                setAvisoRegistro('');
-                setMostrarFormulario(true);
+                abrirRegistro();
               }
             }}
             className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
           >
-            {mostrarFormulario
+            {mostrarRegistro
               ? 'Cancelar registro'
               : '+ Crear administrador'}
           </button>
         </div>
       </div>
 
-      {avisoRegistro && (
+      {aviso && (
         <div
           role="status"
           className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800"
         >
-          {avisoRegistro}
+          {aviso}
         </div>
       )}
 
-      {mostrarFormulario && (
+      {mostrarRegistro && (
         <form
-          onSubmit={evento =>
-            void registrarAdministrador(evento)
-          }
+          onSubmit={evento => void registrar(evento)}
           className="mt-5 space-y-4 rounded-xl border border-blue-200 bg-blue-50 p-5"
         >
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900">
-              Registrar administrador externo
-            </h3>
+          <h3 className="text-lg font-semibold text-gray-900">
+            Registrar administrador externo
+          </h3>
 
-            <p className="mt-1 text-sm text-gray-600">
-              El usuario quedará vinculado a{' '}
-              <strong>{empresaNombre}</strong>.
-              Su rol será administrador externo.
-            </p>
-          </div>
+          <p className="text-sm text-gray-600">
+            El usuario quedará vinculado a{' '}
+            <strong>{empresaNombre}</strong> con rol 4.
+          </p>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="block text-sm font-medium text-gray-800">
@@ -468,88 +636,48 @@ export default function AdministradoresExternos({
               <input
                 required
                 maxLength={30}
-                value={formulario.rut}
-                disabled={guardando}
+                disabled={ocupado}
+                value={registro.rut}
                 onChange={evento =>
-                  actualizarCampo(
+                  actualizarRegistro(
                     'rut',
                     evento.target.value
                   )
                 }
-                placeholder="12345678-9"
                 className="mt-1 block w-full rounded border border-gray-300 bg-white p-2"
               />
             </label>
 
-            <label className="block text-sm font-medium text-gray-800">
-              Nombre *
-              <input
-                required
-                maxLength={150}
-                value={formulario.nombre}
-                disabled={guardando}
-                onChange={evento =>
-                  actualizarCampo(
-                    'nombre',
-                    evento.target.value
-                  )
-                }
-                className="mt-1 block w-full rounded border border-gray-300 bg-white p-2"
-              />
-            </label>
-
-            <label className="block text-sm font-medium text-gray-800">
-              Apellido *
-              <input
-                required
-                maxLength={150}
-                value={formulario.apellido}
-                disabled={guardando}
-                onChange={evento =>
-                  actualizarCampo(
-                    'apellido',
-                    evento.target.value
-                  )
-                }
-                className="mt-1 block w-full rounded border border-gray-300 bg-white p-2"
-              />
-            </label>
-
-            <label className="block text-sm font-medium text-gray-800">
-              Correo electrónico *
-              <input
-                required
-                type="email"
-                maxLength={254}
-                value={formulario.correo}
-                disabled={guardando}
-                autoComplete="off"
-                onChange={evento =>
-                  actualizarCampo(
-                    'correo',
-                    evento.target.value
-                  )
-                }
-                className="mt-1 block w-full rounded border border-gray-300 bg-white p-2"
-              />
-            </label>
-
-            <label className="block text-sm font-medium text-gray-800">
-              Teléfono (opcional)
-              <input
-                type="tel"
-                maxLength={50}
-                value={formulario.telefono}
-                disabled={guardando}
-                onChange={evento =>
-                  actualizarCampo(
-                    'telefono',
-                    evento.target.value
-                  )
-                }
-                className="mt-1 block w-full rounded border border-gray-300 bg-white p-2"
-              />
-            </label>
+            {(
+              [
+                ['nombre', 'Nombre', 'text', 150],
+                ['apellido', 'Apellido', 'text', 150],
+                ['correo', 'Correo electrónico', 'email', 254],
+                ['telefono', 'Teléfono (opcional)', 'tel', 50],
+              ] as const
+            ).map(([campo, etiqueta, tipo, maximo]) => (
+              <label
+                key={campo}
+                className="block text-sm font-medium text-gray-800"
+              >
+                {etiqueta}
+                {campo !== 'telefono' ? ' *' : ''}
+                <input
+                  required={campo !== 'telefono'}
+                  type={tipo}
+                  maxLength={maximo}
+                  disabled={ocupado}
+                  value={registro[campo]}
+                  onChange={evento =>
+                    actualizarRegistro(
+                      campo,
+                      evento.target.value
+                    )
+                  }
+                  className="mt-1 block w-full rounded border border-gray-300 bg-white p-2"
+                />
+              </label>
+            ))}
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -560,11 +688,11 @@ export default function AdministradoresExternos({
                 type="password"
                 minLength={12}
                 maxLength={1024}
-                value={formulario.contrasena}
-                disabled={guardando}
                 autoComplete="new-password"
+                disabled={ocupado}
+                value={registro.contrasena}
                 onChange={evento =>
-                  actualizarCampo(
+                  actualizarRegistro(
                     'contrasena',
                     evento.target.value
                   )
@@ -580,11 +708,11 @@ export default function AdministradoresExternos({
                 type="password"
                 minLength={12}
                 maxLength={1024}
-                value={formulario.confirmarContrasena}
-                disabled={guardando}
                 autoComplete="new-password"
+                disabled={ocupado}
+                value={registro.confirmarContrasena}
                 onChange={evento =>
-                  actualizarCampo(
+                  actualizarRegistro(
                     'confirmarContrasena',
                     evento.target.value
                   )
@@ -596,7 +724,6 @@ export default function AdministradoresExternos({
 
           <p className="text-xs text-gray-600">
             La contraseña debe contener al menos 12 caracteres.
-            El sistema asignará automáticamente el rol 4.
           </p>
 
           {errorRegistro && (
@@ -611,21 +738,117 @@ export default function AdministradoresExternos({
           <div className="flex flex-wrap gap-3">
             <button
               type="submit"
-              disabled={guardando}
+              disabled={ocupado}
               className="rounded bg-green-700 px-5 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50"
             >
-              {guardando
+              {guardandoRegistro
                 ? 'Registrando…'
                 : 'Guardar administrador'}
             </button>
 
             <button
               type="button"
-              disabled={guardando}
-              onClick={cerrarFormulario}
+              disabled={ocupado}
+              onClick={cerrarRegistro}
               className="rounded border border-gray-300 bg-white px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
               Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+
+      {administradorEnEdicion && (
+        <form
+          onSubmit={evento =>
+            void guardarEdicion(evento)
+          }
+          className="mt-5 space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-5"
+        >
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">
+              Editar administrador externo
+            </h3>
+
+            <p className="mt-1 text-sm text-gray-600">
+              Empresa: <strong>{empresaNombre}</strong>
+            </p>
+
+            <p className="mt-1 text-sm text-gray-600">
+              RUT: <strong>{administradorEnEdicion.rut}</strong>
+              {' '}— No editable
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {(
+              [
+                ['nombre', 'Nombre', 'text', 150],
+                ['apellido', 'Apellido', 'text', 150],
+                ['correo', 'Correo electrónico', 'email', 254],
+                ['telefono', 'Teléfono (opcional)', 'tel', 50],
+              ] as const
+            ).map(([campo, etiqueta, tipo, maximo]) => (
+              <label
+                key={campo}
+                className="block text-sm font-medium text-gray-800"
+              >
+                {etiqueta}
+                {campo !== 'telefono' ? ' *' : ''}
+
+                <input
+                  required={campo !== 'telefono'}
+                  type={tipo}
+                  maxLength={maximo}
+                  disabled={ocupado}
+                  value={edicion[campo]}
+                  onChange={evento => {
+                    setEdicion(actual => ({
+                      ...actual,
+                      [campo]: evento.target.value,
+                    }));
+
+                    setErrorEdicion('');
+                  }}
+                  className="mt-1 block w-full rounded border border-gray-300 bg-white p-2"
+                />
+              </label>
+            ))}
+          </div>
+
+          <p className="text-xs text-gray-600">
+            Solo se modificarán los datos administrativos.
+            No se cambiarán el RUT, la contraseña, el rol
+            ni la empresa vinculada.
+          </p>
+
+          {errorEdicion && (
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
+            >
+              {errorEdicion}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="submit"
+              disabled={ocupado}
+              className="rounded bg-green-700 px-5 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50"
+            >
+              {guardandoEdicion
+                ? 'Guardando cambios…'
+                : 'Guardar cambios'}
+            </button>
+
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={cerrarEdicion}
+              className="rounded border border-gray-300 bg-white px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancelar edición
             </button>
           </div>
         </form>
@@ -669,24 +892,19 @@ export default function AdministradoresExternos({
                   <th className="p-3">Correo</th>
                   <th className="p-3">Teléfono</th>
                   <th className="p-3">Estado</th>
+                  <th className="p-3">Acciones</th>
                 </tr>
               </thead>
 
               <tbody>
                 {administradores.map(administrador => {
                   const activo =
-                    Boolean(
-                      administrador.usuarioActivo
-                    ) &&
-                    Boolean(
-                      administrador.vinculacionActiva
-                    );
+                    Boolean(administrador.usuarioActivo) &&
+                    Boolean(administrador.vinculacionActiva);
 
                   return (
                     <tr
-                      key={
-                        administrador.vinculacionId
-                      }
+                      key={administrador.vinculacionId}
                       className="border-b hover:bg-gray-50"
                     >
                       <td className="p-3 font-medium">
@@ -703,8 +921,7 @@ export default function AdministradoresExternos({
                       </td>
 
                       <td className="p-3">
-                        {administrador.telefono ||
-                          '—'}
+                        {administrador.telefono || '—'}
                       </td>
 
                       <td className="p-3">
@@ -715,10 +932,21 @@ export default function AdministradoresExternos({
                               : 'bg-gray-200 text-gray-700'
                           }`}
                         >
-                          {activo
-                            ? 'Activo'
-                            : 'Inactivo'}
+                          {activo ? 'Activo' : 'Inactivo'}
                         </span>
+                      </td>
+
+                      <td className="p-3">
+                        <button
+                          type="button"
+                          disabled={ocupado}
+                          onClick={() =>
+                            abrirEdicion(administrador)
+                          }
+                          className="rounded border border-blue-600 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                        >
+                          Editar
+                        </button>
                       </td>
                     </tr>
                   );
