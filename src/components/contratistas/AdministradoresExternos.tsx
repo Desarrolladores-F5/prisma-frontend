@@ -49,6 +49,11 @@ interface FormularioEdicion {
   telefono: string;
 }
 
+interface ConfirmacionEstado {
+  administrador: AdministradorExterno;
+  nuevoEstado: boolean;
+}
+
 const registroInicial: FormularioRegistro = {
   rut: '',
   nombre: '',
@@ -57,6 +62,13 @@ const registroInicial: FormularioRegistro = {
   telefono: '',
   contrasena: '',
   confirmarContrasena: '',
+};
+
+const edicionInicial: FormularioEdicion = {
+  nombre: '',
+  apellido: '',
+  correo: '',
+  telefono: '',
 };
 
 function configuracionApi(): {
@@ -152,6 +164,21 @@ function validarDatosPersonales(
   };
 }
 
+function esActivo(
+  valor: boolean | number
+): boolean {
+  return valor === true || valor === 1;
+}
+
+function administradorActivo(
+  administrador: AdministradorExterno
+): boolean {
+  return (
+    esActivo(administrador.usuarioActivo) &&
+    esActivo(administrador.vinculacionActiva)
+  );
+}
+
 export default function AdministradoresExternos({
   empresaId,
   empresaNombre,
@@ -175,8 +202,10 @@ export default function AdministradoresExternos({
       ...registroInicial,
     });
 
-  const [guardandoRegistro, setGuardandoRegistro] =
-    useState(false);
+  const [
+    guardandoRegistro,
+    setGuardandoRegistro,
+  ] = useState(false);
 
   const [errorRegistro, setErrorRegistro] =
     useState('');
@@ -190,20 +219,34 @@ export default function AdministradoresExternos({
 
   const [edicion, setEdicion] =
     useState<FormularioEdicion>({
-      nombre: '',
-      apellido: '',
-      correo: '',
-      telefono: '',
+      ...edicionInicial,
     });
 
-  const [guardandoEdicion, setGuardandoEdicion] =
-    useState(false);
+  const [
+    guardandoEdicion,
+    setGuardandoEdicion,
+  ] = useState(false);
 
   const [errorEdicion, setErrorEdicion] =
     useState('');
 
+  const [
+    confirmacionEstado,
+    setConfirmacionEstado,
+  ] = useState<ConfirmacionEstado | null>(null);
+
+  const [
+    guardandoEstado,
+    setGuardandoEstado,
+  ] = useState(false);
+
+  const [errorEstado, setErrorEstado] =
+    useState('');
+
   const ocupado =
-    guardandoRegistro || guardandoEdicion;
+    guardandoRegistro ||
+    guardandoEdicion ||
+    guardandoEstado;
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -300,8 +343,11 @@ export default function AdministradoresExternos({
     if (ocupado) return;
 
     setAdministradorEnEdicion(null);
+    setConfirmacionEstado(null);
     setErrorEdicion('');
+    setErrorEstado('');
     setAviso('');
+
     setRegistro({ ...registroInicial });
     setErrorRegistro('');
     setMostrarRegistro(true);
@@ -373,7 +419,9 @@ export default function AdministradoresExternos({
           body: JSON.stringify({
             contratistaEmpresaId: empresaId,
             rut,
-            ...datos,
+            nombre: datos.nombre,
+            apellido: datos.apellido,
+            correo: datos.correo,
             contraseña: registro.contrasena,
             ...(datos.telefono
               ? { telefono: datos.telefono }
@@ -400,6 +448,7 @@ export default function AdministradoresExternos({
         typeof resultado !== 'object' ||
         resultado === null ||
         !('usuarioId' in resultado) ||
+        typeof resultado.usuarioId !== 'number' ||
         !Number.isSafeInteger(resultado.usuarioId) ||
         !('empresaId' in resultado) ||
         resultado.empresaId !== empresaId ||
@@ -440,6 +489,9 @@ export default function AdministradoresExternos({
     setMostrarRegistro(false);
     setRegistro({ ...registroInicial });
     setErrorRegistro('');
+
+    setConfirmacionEstado(null);
+    setErrorEstado('');
     setAviso('');
 
     setAdministradorEnEdicion(administrador);
@@ -458,6 +510,7 @@ export default function AdministradoresExternos({
     if (ocupado) return;
 
     setAdministradorEnEdicion(null);
+    setEdicion({ ...edicionInicial });
     setErrorEdicion('');
   }
 
@@ -545,6 +598,7 @@ export default function AdministradoresExternos({
       }
 
       setAdministradorEnEdicion(null);
+      setEdicion({ ...edicionInicial });
 
       setAviso(
         'Administrador externo actualizado correctamente.'
@@ -559,6 +613,162 @@ export default function AdministradoresExternos({
       );
     } finally {
       setGuardandoEdicion(false);
+    }
+  }
+
+  function solicitarCambioEstado(
+    administrador: AdministradorExterno
+  ) {
+    if (ocupado) return;
+
+    // La acción se refiere exclusivamente a la
+    // vinculación, nunca a la cuenta global.
+    const nuevoEstado = !esActivo(
+      administrador.vinculacionActiva
+    );
+
+    // No permitir reactivar mediante la interfaz
+    // una vinculación de una cuenta global inactiva.
+    if (
+      nuevoEstado &&
+      !esActivo(administrador.usuarioActivo)
+    ) {
+      setErrorEstado(
+        'La cuenta global está inactiva. No es posible reactivar esta vinculación.'
+      );
+
+      setConfirmacionEstado(null);
+      return;
+    }
+
+    setMostrarRegistro(false);
+    setRegistro({ ...registroInicial });
+    setErrorRegistro('');
+
+    setAdministradorEnEdicion(null);
+    setEdicion({ ...edicionInicial });
+    setErrorEdicion('');
+
+    setAviso('');
+    setErrorEstado('');
+
+    setConfirmacionEstado({
+      administrador,
+      nuevoEstado,
+    });
+  }
+
+  function cancelarCambioEstado() {
+    if (ocupado) return;
+
+    setConfirmacionEstado(null);
+    setErrorEstado('');
+  }
+
+  async function confirmarCambioEstado() {
+    if (ocupado || !confirmacionEstado) {
+      return;
+    }
+
+    const {
+      administrador,
+      nuevoEstado,
+    } = confirmacionEstado;
+
+    setErrorEstado('');
+    setAviso('');
+
+    try {
+      if (
+        !Number.isSafeInteger(empresaId) ||
+        empresaId <= 0 ||
+        !Number.isSafeInteger(administrador.id) ||
+        administrador.id <= 0
+      ) {
+        throw new Error(
+          'Identificadores de cambio de estado inválidos.'
+        );
+      }
+
+      setGuardandoEstado(true);
+
+      const { apiUrl, token } =
+        configuracionApi();
+
+      const respuesta = await fetch(
+        `${apiUrl}/api/empresas-externas/administradores/${empresaId}/${administrador.id}/estado`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            activo: nuevoEstado,
+          }),
+        }
+      );
+
+      await verificarRespuesta(
+        respuesta,
+        'No fue posible cambiar el estado del administrador'
+      );
+
+      if (respuesta.status !== 200) {
+        throw new Error(
+          'No se confirmó el cambio. Actualiza el listado antes de reintentar.'
+        );
+      }
+
+      const resultado: unknown =
+        await respuesta.json();
+
+      if (
+        typeof resultado !== 'object' ||
+        resultado === null ||
+        !('administrador' in resultado) ||
+        typeof resultado.administrador !== 'object' ||
+        resultado.administrador === null
+      ) {
+        throw new Error(
+          'Respuesta inesperada. Actualiza el listado para comprobar el estado.'
+        );
+      }
+
+      const datos =
+        resultado.administrador as Record<string, unknown>;
+
+      if (
+        datos.usuarioId !== administrador.id ||
+        datos.empresaId !== empresaId ||
+        datos.vinculacionId !== administrador.vinculacionId ||
+        datos.rolId !== 4 ||
+        datos.perfil !== 'administrador_externo' ||
+        datos.vinculacionActiva !== nuevoEstado
+      ) {
+        throw new Error(
+          'La respuesta no coincide con el cambio solicitado. Actualiza el listado antes de reintentar.'
+        );
+      }
+
+      setConfirmacionEstado(null);
+
+      setAviso(
+        `${administrador.nombre} ${administrador.apellido}: vinculación ${
+          nuevoEstado ? 'reactivada' : 'desactivada'
+        } correctamente.`
+      );
+
+      setActualizacion(valor => valor + 1);
+    } catch (err: unknown) {
+      setErrorEstado(
+        err instanceof Error
+          ? err.message
+          : 'No fue posible cambiar el estado.'
+      );
+    } finally {
+      setGuardandoEstado(false);
     }
   }
 
@@ -581,6 +791,8 @@ export default function AdministradoresExternos({
             disabled={cargando || ocupado}
             onClick={() => {
               setAviso('');
+              setErrorEstado('');
+              setConfirmacionEstado(null);
               setActualizacion(valor => valor + 1);
             }}
             className="rounded border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
@@ -662,6 +874,7 @@ export default function AdministradoresExternos({
               >
                 {etiqueta}
                 {campo !== 'telefono' ? ' *' : ''}
+
                 <input
                   required={campo !== 'telefono'}
                   type={tipo}
@@ -775,7 +988,8 @@ export default function AdministradoresExternos({
             </p>
 
             <p className="mt-1 text-sm text-gray-600">
-              RUT: <strong>{administradorEnEdicion.rut}</strong>
+              RUT:{' '}
+              <strong>{administradorEnEdicion.rut}</strong>
               {' '}— No editable
             </p>
           </div>
@@ -854,6 +1068,87 @@ export default function AdministradoresExternos({
         </form>
       )}
 
+      {confirmacionEstado && (
+        <div
+          className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-5"
+          role="group"
+          aria-label="Confirmar cambio de estado"
+        >
+          <h3 className="text-lg font-semibold text-gray-900">
+            Confirmar{' '}
+            {confirmacionEstado.nuevoEstado
+              ? 'reactivación'
+              : 'desactivación'}
+          </h3>
+
+          <p className="mt-2 text-sm text-gray-700">
+            Administrador:{' '}
+            <strong>
+              {confirmacionEstado.administrador.nombre}{' '}
+              {confirmacionEstado.administrador.apellido}
+            </strong>
+          </p>
+
+          <p className="mt-1 text-sm text-gray-700">
+            Empresa: <strong>{empresaNombre}</strong>
+          </p>
+
+          <p className="mt-3 text-sm text-gray-700">
+            {confirmacionEstado.nuevoEstado
+              ? 'Al reactivar esta vinculación, el administrador podrá recuperar el acceso a los contratos autorizados de esta empresa, siempre que su cuenta global continúe activa.'
+              : 'Al desactivar esta vinculación, el administrador dejará de tener autorización contractual para operar en nombre de esta empresa. Su cuenta y sus documentos históricos no serán eliminados.'}
+          </p>
+
+          {errorEstado && (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800"
+            >
+              {errorEstado}
+            </p>
+          )}
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() =>
+                void confirmarCambioEstado()
+              }
+              className={`rounded px-5 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
+                confirmacionEstado.nuevoEstado
+                  ? 'bg-green-700 hover:bg-green-800'
+                  : 'bg-red-700 hover:bg-red-800'
+              }`}
+            >
+              {guardandoEstado
+                ? 'Guardando estado…'
+                : confirmacionEstado.nuevoEstado
+                  ? 'Confirmar reactivación'
+                  : 'Confirmar desactivación'}
+            </button>
+
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={cancelarCambioEstado}
+              className="rounded border border-gray-300 bg-white px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {errorEstado && !confirmacionEstado && (
+        <div
+          role="alert"
+          className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800"
+        >
+          {errorEstado}
+        </div>
+      )}
+
       {cargando && (
         <p
           role="status"
@@ -899,8 +1194,13 @@ export default function AdministradoresExternos({
               <tbody>
                 {administradores.map(administrador => {
                   const activo =
-                    Boolean(administrador.usuarioActivo) &&
-                    Boolean(administrador.vinculacionActiva);
+                    administradorActivo(administrador);
+
+                  const vinculacionActiva =
+                    esActivo(administrador.vinculacionActiva);
+
+                  const usuarioActivo =
+                    esActivo(administrador.usuarioActivo);
 
                   return (
                     <tr
@@ -934,19 +1234,50 @@ export default function AdministradoresExternos({
                         >
                           {activo ? 'Activo' : 'Inactivo'}
                         </span>
+
+                        {!usuarioActivo && (
+                          <p className="mt-1 text-xs text-red-700">
+                            Cuenta global inactiva
+                          </p>
+                        )}
                       </td>
 
                       <td className="p-3">
-                        <button
-                          type="button"
-                          disabled={ocupado}
-                          onClick={() =>
-                            abrirEdicion(administrador)
-                          }
-                          className="rounded border border-blue-600 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-                        >
-                          Editar
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={ocupado}
+                            onClick={() =>
+                              abrirEdicion(administrador)
+                            }
+                            className="rounded border border-blue-600 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                          >
+                            Editar
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={
+                              ocupado ||
+                              (!vinculacionActiva &&
+                                !usuarioActivo)
+                            }
+                            onClick={() =>
+                              solicitarCambioEstado(
+                                administrador
+                              )
+                            }
+                            className={`rounded border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+                              vinculacionActiva
+                                ? 'border-red-600 text-red-700 hover:bg-red-50'
+                                : 'border-green-700 text-green-700 hover:bg-green-50'
+                            }`}
+                          >
+                            {vinculacionActiva
+                              ? 'Desactivar'
+                              : 'Reactivar'}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
