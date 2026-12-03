@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+
 import {
   obtenerMisNotificaciones,
   marcarNotificacionComoLeida,
 } from '@/lib/api';
+
 import type { Notificacion } from '@/types';
 
 type Rol = 'admin' | 'supervisor' | 'trabajador';
@@ -22,8 +24,17 @@ const rutas: Record<Rol, string> = {
   trabajador: '/trabajador/notificaciones',
 };
 
+// Notificaciones permitidas en la campanita del portal externo.
+// Se mantienen los eventos de aprobación y rechazo existentes.
+const tiposNotificacionExterna = new Set([
+  'asignacion_documental_externa',
+  'aprobacion_documental_externa',
+  'rechazo_documental_externo',
+]);
+
 const formatoFecha = (fecha: string) => {
   const valor = new Date(fecha);
+
   return Number.isNaN(valor.getTime())
     ? ''
     : valor.toLocaleString('es-CL', {
@@ -33,10 +44,15 @@ const formatoFecha = (fecha: string) => {
 };
 
 export default function CampanitaNotificaciones({ rol }: Props) {
-  const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
+  const [notificaciones, setNotificaciones] =
+    useState<Notificacion[]>([]);
+
   const [abierto, setAbierto] = useState(false);
   const [cargando, setCargando] = useState(true);
-  const [actualizandoId, setActualizandoId] = useState<number | null>(null);
+
+  const [actualizandoId, setActualizandoId] =
+    useState<number | null>(null);
+
   const contenedor = useRef<HTMLDivElement>(null);
   const solicitudActual = useRef(0);
 
@@ -46,21 +62,32 @@ export default function CampanitaNotificaciones({ rol }: Props) {
     try {
       const datos = await obtenerMisNotificaciones();
 
-      if (solicitud !== solicitudActual.current) return;
+      if (solicitud !== solicitudActual.current) {
+        return;
+      }
 
-      const lista: Notificacion[] = Array.isArray(datos) ? datos : [];
+      const lista: Notificacion[] = Array.isArray(datos)
+        ? datos
+        : [];
+
       setNotificaciones(
         rol === 'externo'
-          ? lista.filter(n =>
-              'tipo' in n &&
-              (n.tipo === 'aprobacion_documental_externa' ||
-               n.tipo === 'rechazo_documental_externo')
+          ? lista.filter(
+              notificacion =>
+                tiposNotificacionExterna.has(
+                  notificacion.tipo
+                )
             )
           : lista
       );
     } catch {
-      if (mostrarError && solicitud === solicitudActual.current) {
-        toast.error('No fue posible cargar las notificaciones.');
+      if (
+        mostrarError &&
+        solicitud === solicitudActual.current
+      ) {
+        toast.error(
+          'No fue posible cargar las notificaciones.'
+        );
       }
     } finally {
       if (solicitud === solicitudActual.current) {
@@ -84,61 +111,105 @@ export default function CampanitaNotificaciones({ rol }: Props) {
       }
     };
 
-    document.addEventListener('visibilitychange', alVolver);
+    document.addEventListener(
+      'visibilitychange',
+      alVolver
+    );
 
     return () => {
       solicitudActual.current++;
+
       window.clearInterval(intervalo);
-      document.removeEventListener('visibilitychange', alVolver);
+
+      document.removeEventListener(
+        'visibilitychange',
+        alVolver
+      );
     };
   }, [cargar]);
 
   useEffect(() => {
-    if (!abierto) return;
+    if (!abierto) {
+      return;
+    }
 
     const cerrarFuera = (evento: MouseEvent) => {
       if (
         contenedor.current &&
-        !contenedor.current.contains(evento.target as Node)
+        !contenedor.current.contains(
+          evento.target as Node
+        )
       ) {
         setAbierto(false);
       }
     };
 
     const cerrarEscape = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') setAbierto(false);
+      if (evento.key === 'Escape') {
+        setAbierto(false);
+      }
     };
 
-    document.addEventListener('mousedown', cerrarFuera);
-    document.addEventListener('keydown', cerrarEscape);
+    document.addEventListener(
+      'mousedown',
+      cerrarFuera
+    );
+
+    document.addEventListener(
+      'keydown',
+      cerrarEscape
+    );
 
     return () => {
-      document.removeEventListener('mousedown', cerrarFuera);
-      document.removeEventListener('keydown', cerrarEscape);
+      document.removeEventListener(
+        'mousedown',
+        cerrarFuera
+      );
+
+      document.removeEventListener(
+        'keydown',
+        cerrarEscape
+      );
     };
   }, [abierto]);
 
-  const pendientes = notificaciones.filter((n) => !n.leido).length;
+  const pendientes = notificaciones.filter(
+    notificacion => !notificacion.leido
+  ).length;
+
   const recientes = notificaciones.slice(0, 8);
 
   const marcarLeida = async (id: number) => {
-    if (actualizandoId !== null) return;
+    if (actualizandoId !== null) {
+      return;
+    }
 
-    const notificacion = notificaciones.find((n) => n.id === id);
-    if (!notificacion || notificacion.leido) return;
+    const notificacion = notificaciones.find(
+      elemento => elemento.id === id
+    );
+
+    if (!notificacion || notificacion.leido) {
+      return;
+    }
 
     setActualizandoId(id);
 
     try {
       await marcarNotificacionComoLeida(id);
-      setNotificaciones((actuales) =>
-        actuales.map((n) =>
-          n.id === id ? { ...n, leido: true } : n
+
+      setNotificaciones(actuales =>
+        actuales.map(elemento =>
+          elemento.id === id
+            ? { ...elemento, leido: true }
+            : elemento
         )
       );
+
       void cargar();
     } catch {
-      toast.error('No fue posible marcar la notificación como leída.');
+      toast.error(
+        'No fue posible marcar la notificación como leída.'
+      );
     } finally {
       setActualizandoId(null);
     }
@@ -149,7 +220,7 @@ export default function CampanitaNotificaciones({ rol }: Props) {
       <button
         type="button"
         onClick={() => {
-          setAbierto((valor) => !valor);
+          setAbierto(valor => !valor);
           void cargar();
         }}
         className="relative rounded-full p-2.5 text-gray-700 hover:bg-gray-100 transition border border-gray-200 bg-white"
@@ -175,7 +246,10 @@ export default function CampanitaNotificaciones({ rol }: Props) {
         >
           <div className="sticky top-0 bg-white border-b border-gray-100 p-4 flex justify-between items-center gap-2">
             <div>
-              <h3 className="font-bold text-base">Notificaciones</h3>
+              <h3 className="font-bold text-base">
+                Notificaciones
+              </h3>
+
               <p className="text-xs text-gray-500">
                 {pendientes} sin leer
               </p>
@@ -202,31 +276,42 @@ export default function CampanitaNotificaciones({ rol }: Props) {
             </p>
           ) : (
             <div className="divide-y divide-gray-100">
-              {recientes.map((n) => (
+              {recientes.map(notificacion => (
                 <div
-                  key={n.id}
-                  className={`p-4 ${n.leido ? 'bg-white' : 'bg-blue-50'}`}
+                  key={notificacion.id}
+                  className={`p-4 ${
+                    notificacion.leido
+                      ? 'bg-white'
+                      : 'bg-blue-50'
+                  }`}
                 >
                   <div className="flex items-start gap-3">
                     <span
                       className={`mt-2 w-2 h-2 rounded-full shrink-0 ${
-                        n.leido ? 'bg-gray-200' : 'bg-blue-600'
+                        notificacion.leido
+                          ? 'bg-gray-200'
+                          : 'bg-blue-600'
                       }`}
                     />
 
                     <div className="min-w-0 flex-1">
                       <p className="text-sm break-words">
-                        {n.mensaje}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {formatoFecha(n.fecha)}
+                        {notificacion.mensaje}
                       </p>
 
-                      {!n.leido && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        {formatoFecha(notificacion.fecha)}
+                      </p>
+
+                      {!notificacion.leido && (
                         <button
                           type="button"
                           disabled={actualizandoId !== null}
-                          onClick={() => void marcarLeida(n.id)}
+                          onClick={() =>
+                            void marcarLeida(
+                              notificacion.id
+                            )
+                          }
                           className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline disabled:opacity-50"
                         >
                           <CheckCheck className="w-3.5 h-3.5" />
@@ -241,15 +326,15 @@ export default function CampanitaNotificaciones({ rol }: Props) {
           )}
 
           {rol !== 'externo' && (
-          <div className="sticky bottom-0 bg-white border-t border-gray-100 p-3">
-            <Link
-              href={rutas[rol]}
-              onClick={() => setAbierto(false)}
-              className="block text-center text-sm font-semibold text-blue-700 hover:underline"
-            >
-              Ver todas las notificaciones
-            </Link>
-          </div>
+            <div className="sticky bottom-0 bg-white border-t border-gray-100 p-3">
+              <Link
+                href={rutas[rol]}
+                onClick={() => setAbierto(false)}
+                className="block text-center text-sm font-semibold text-blue-700 hover:underline"
+              >
+                Ver todas las notificaciones
+              </Link>
+            </div>
           )}
         </div>
       )}
