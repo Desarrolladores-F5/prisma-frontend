@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import AdminLayout from '@/components/layout/AdminLayout';
 import TablaFirmas from '@/components/firmas/TablaFirmas';
 import FormularioFirma from '@/components/firmas/FormularioFirma';
 
@@ -94,14 +95,16 @@ function FirmasContent() {
 
 export default function PageFirmas() {
   return (
-    <Suspense
-      fallback={
-        <div className="p-6">
-          <p>Cargando gestión de firmas...</p>
-        </div>
-      }
-    >
-      <FirmasContent />
-    </Suspense>
+    <AdminLayout>
+      <Suspense
+        fallback={
+          <div className="p-6">
+            <p>Cargando gestión de firmas...</p>
+          </div>
+        }
+      >
+        <FirmasContent />
+      </Suspense>
+    </AdminLayout>
   );
 }
