@@ -147,6 +147,14 @@ export default function AdminDashboard() {
         <Link href="/admin/dashboard/estadisticas" className="block">
           <DashboardCard title="Estadísticas" value={totalEstadisticas.toString()} icon="📈" accentRole={accentRole} />
         </Link>
+        <Link href="/admin/dashboard/kpis" className="block">
+          <DashboardCard
+            title="Indicadores KPI"
+            value="Ver módulo"
+            icon="📊"
+            accentRole={accentRole}
+          />
+        </Link>
       </div>
     </div>
   );
