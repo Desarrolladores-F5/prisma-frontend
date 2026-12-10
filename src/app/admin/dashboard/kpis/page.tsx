@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
+  Plus,
   ArrowLeft,
   BarChart3,
   CalendarDays,
@@ -22,6 +23,9 @@ import {
 } from 'recharts';
 
 import AdminLayout from '@/components/layout/AdminLayout';
+import FormularioCrearKpi from '@/components/kpis/FormularioCrearKpi';
+import ConfiguracionKpi from '@/components/kpis/ConfiguracionKpi';
+import OperacionKpi from '@/components/kpis/OperacionKpi';
 import { obtenerRolDesdeToken } from '@/lib/validate-role';
 import {
   consultarHistorialKpi,
@@ -45,6 +49,8 @@ export default function PaginaKpis() {
   const router = useRouter();
 
   const [autorizado, setAutorizado] = useState(false);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [mensaje, setMensaje] = useState('');
   const [cargando, setCargando] = useState(true);
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [error, setError] = useState('');
@@ -53,6 +59,7 @@ export default function PaginaKpis() {
   const [indicadores, setIndicadores] = useState<Kpi[]>([]);
   const [seleccionado, setSeleccionado] = useState<number | null>(null);
   const [historial, setHistorial] = useState<KpiHistorial | null>(null);
+  const [revisionHistorial, setRevisionHistorial] = useState(0);
 
   const cargarIndicadores = useCallback(async () => {
     setCargando(true);
@@ -122,7 +129,18 @@ export default function PaginaKpis() {
     return () => {
       vigente = false;
     };
-  }, [autorizado, seleccionado]);
+  }, [autorizado, seleccionado, revisionHistorial]);
+
+  const manejarCreacion = (kpi: Kpi) => {
+    setIndicadores(actuales => [
+      kpi,
+      ...actuales.filter(indicador => indicador.id !== kpi.id),
+    ]);
+    setSeleccionado(kpi.id);
+    setMostrarFormulario(false);
+    setMensaje(`Indicador "${kpi.nombre}" creado correctamente.`);
+    setError('');
+  };
 
   const kpiActual = indicadores.find(
     kpi => kpi.id === seleccionado
@@ -175,6 +193,18 @@ export default function PaginaKpis() {
             </p>
           </div>
 
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMostrarFormulario(actual => !actual);
+                setMensaje('');
+              }}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+            >
+              <Plus size={16} />
+              Nuevo KPI
+            </button>
           <button
             type="button"
             onClick={() => void cargarIndicadores()}
@@ -184,7 +214,21 @@ export default function PaginaKpis() {
             <RefreshCw size={16} />
             Actualizar
           </button>
+          </div>
         </div>
+
+        {mensaje && (
+          <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+            {mensaje}
+          </div>
+        )}
+
+        {mostrarFormulario && (
+          <FormularioCrearKpi
+            onCreado={manejarCreacion}
+            onCancelar={() => setMostrarFormulario(false)}
+          />
+        )}
 
         {error && (
           <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -201,8 +245,7 @@ export default function PaginaKpis() {
             <Activity className="mx-auto mb-3 text-gray-400" size={36} />
             <h2 className="text-lg font-semibold">Aún no hay indicadores KPI</h2>
             <p className="mt-2 text-sm text-gray-500">
-              La creación y configuración de indicadores se incorporará
-              en la siguiente pantalla de este módulo.
+              Crea tu primer indicador usando el botón Nuevo KPI.
             </p>
           </div>
         ) : (
@@ -260,6 +303,25 @@ export default function PaginaKpis() {
                 </p>
               )}
             </section>
+
+            {kpiActual && (
+              <ConfiguracionKpi
+                key={kpiActual.id}
+                kpiId={kpiActual.id}
+                nombreKpi={kpiActual.nombre}
+              />
+            )}
+
+            {kpiActual && (
+              <OperacionKpi
+                key={kpiActual.id}
+                kpiId={kpiActual.id}
+                historial={historial}
+                onActualizado={() =>
+                  setRevisionHistorial(actual => actual + 1)
+                }
+              />
+            )}
 
             {errorHistorial && (
               <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">

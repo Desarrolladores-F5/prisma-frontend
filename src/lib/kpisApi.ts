@@ -206,6 +206,30 @@ export const crearPeriodoKpi = (
     body: JSON.stringify(datos),
   });
 
+export interface KpiValorRegistrado {
+  id: number;
+  kpi_id: number;
+  periodo_id: number;
+  variable_id: number;
+  valor: string;
+  fecha_registro: string;
+}
+
+export interface RespuestaValoresKpi {
+  kpi_id: number;
+  periodo_id: number;
+  total: number;
+  valores: KpiValorRegistrado[];
+}
+
+export const listarValoresPeriodoKpi = (
+  kpiId: number,
+  periodoId: number
+): Promise<RespuestaValoresKpi> =>
+  solicitarKpi<RespuestaValoresKpi>(
+    `/${validarId(kpiId)}/periodos/${validarId(periodoId)}/valores`
+  );
+
 export const registrarValorKpi = (
   kpiId: number,
   periodoId: number,
