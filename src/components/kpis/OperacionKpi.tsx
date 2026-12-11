@@ -468,7 +468,7 @@ export default function OperacionKpi({
         <button
           type="submit"
           disabled={procesando}
-          className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
         >
           Crear período
         </button>
@@ -517,9 +517,9 @@ export default function OperacionKpi({
                     }}
                     disabled={cargandoVariables || cargandoValores || procesando}
                     aria-label="Actualizar variables KPI"
-                    className="rounded-lg border p-2 hover:bg-gray-50"
+                    className="rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
-                    <RefreshCw size={16} />
+                    Actualizar
                   </button>
                 </div>
 
@@ -583,7 +583,7 @@ export default function OperacionKpi({
                               !valoresListos ||
                               valoresRegistrados[variable.id] === true
                             }
-                            className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                            className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                           >
                             {valoresRegistrados[variable.id]
                               ? 'Registrado'
@@ -598,14 +598,9 @@ export default function OperacionKpi({
                   type="button"
                   onClick={() => void calcular()}
                   disabled={procesando || cargandoVariables || !valoresListos}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                 >
-                  {procesando ? (
-                    <Loader2 size={17} className="animate-spin" />
-                  ) : (
-                    <Calculator size={17} />
-                  )}
-                  Calcular resultado
+                  {procesando ? 'Calculando...' : 'Calcular resultado'}
                 </button>
               </>
             ) : periodoSeleccionado ? (
@@ -738,7 +733,7 @@ export default function OperacionKpi({
         <button
           type="submit"
           disabled={procesando}
-          className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
         >
           Guardar meta
         </button>
@@ -753,7 +748,7 @@ export default function OperacionKpi({
               type="button"
               onClick={() => void evaluar()}
               disabled={procesando}
-              className="rounded-lg border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              className="rounded border border-blue-600 px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-50"
             >
               Evaluar cumplimiento de la meta
             </button>

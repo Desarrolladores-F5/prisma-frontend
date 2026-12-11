@@ -5,11 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
-  Plus,
-  ArrowLeft,
   BarChart3,
   CalendarDays,
-  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 import {
@@ -177,14 +174,6 @@ export default function PaginaKpis() {
       <main className="space-y-6 p-4 text-gray-800 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link
-              href="/admin/dashboard"
-              className="mb-3 inline-flex items-center gap-2 text-sm text-blue-700 hover:underline"
-            >
-              <ArrowLeft size={16} />
-              Volver al dashboard
-            </Link>
-
             <h1 className="flex items-center gap-3 text-2xl font-bold">
               <BarChart3 className="text-blue-700" />
               Indicadores KPI
@@ -195,26 +184,32 @@ export default function PaginaKpis() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/dashboard"
+              className="inline-flex items-center justify-center rounded bg-gray-800 px-4 py-2 text-sm font-medium text-white hover:bg-gray-900"
+            >
+              Volver al Inicio
+            </Link>
+
             <button
               type="button"
               onClick={() => {
                 setMostrarFormulario(actual => !actual);
                 setMensaje('');
               }}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+              className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
             >
-              <Plus size={16} />
-              Nuevo KPI
+              Crear KPI
             </button>
-          <button
-            type="button"
-            onClick={() => void cargarIndicadores()}
-            disabled={cargando}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
-          >
-            <RefreshCw size={16} />
-            Actualizar
-          </button>
+
+            <button
+              type="button"
+              onClick={() => void cargarIndicadores()}
+              disabled={cargando}
+              className="rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Actualizar
+            </button>
           </div>
         </div>
 

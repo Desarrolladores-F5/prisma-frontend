@@ -161,13 +161,8 @@ export default function FormularioCrearKpi({
           <button
             type="submit"
             disabled={guardando}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+            className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            {guardando ? (
-              <Loader2 size={17} className="animate-spin" />
-            ) : (
-              <Plus size={17} />
-            )}
             {guardando ? 'Guardando...' : 'Crear indicador'}
           </button>
 
@@ -175,7 +170,7 @@ export default function FormularioCrearKpi({
             type="button"
             onClick={onCancelar}
             disabled={guardando}
-            className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            className="rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
             Cancelar
           </button>

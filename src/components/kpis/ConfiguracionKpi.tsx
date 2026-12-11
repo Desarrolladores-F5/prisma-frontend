@@ -237,9 +237,8 @@ export default function ConfiguracionKpi({
             type="button"
             onClick={() => void actualizarVariables()}
             disabled={cargando}
-            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-gray-50 disabled:opacity-50"
+            className="rounded border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
-            <RefreshCw size={14} />
             Actualizar
           </button>
         </div>
@@ -357,14 +356,9 @@ export default function ConfiguracionKpi({
         <button
           type="submit"
           disabled={guardandoVariable}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
         >
-          {guardandoVariable ? (
-            <Loader2 size={16} className="animate-spin" />
-          ) : (
-            <Plus size={16} />
-          )}
-          Guardar variable
+          {guardandoVariable ? 'Guardando...' : 'Guardar variable'}
         </button>
       </form>
 
@@ -417,14 +411,9 @@ export default function ConfiguracionKpi({
         <button
           type="submit"
           disabled={guardandoFormula || cargando || variables.length === 0}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
         >
-          {guardandoFormula ? (
-            <Loader2 size={16} className="animate-spin" />
-          ) : (
-            <Calculator size={16} />
-          )}
-          Guardar fórmula
+          {guardandoFormula ? 'Guardando...' : 'Guardar fórmula'}
         </button>
       </form>
     </section>
