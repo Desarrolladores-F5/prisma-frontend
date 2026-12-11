@@ -306,7 +306,7 @@ export default function PaginaKpis() {
 
             {kpiActual && (
               <ConfiguracionKpi
-                key={kpiActual.id}
+                key={`configuracion-${kpiActual.id}`}
                 kpiId={kpiActual.id}
                 nombreKpi={kpiActual.nombre}
               />
@@ -314,7 +314,7 @@ export default function PaginaKpis() {
 
             {kpiActual && (
               <OperacionKpi
-                key={kpiActual.id}
+                key={`operacion-${kpiActual.id}`}
                 kpiId={kpiActual.id}
                 historial={historial}
                 onActualizado={() =>
