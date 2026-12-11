@@ -14,6 +14,12 @@ export interface Kpi {
   fecha_creacion?: string;
 }
 
+export interface KpiDetalle extends Kpi {
+  formula: string | null;
+  version_formula: number;
+  fecha_actualizacion?: string;
+}
+
 export interface KpiVariable {
   id: number;
   kpi_id: number;
@@ -134,6 +140,16 @@ export const listarKpis = async (): Promise<Kpi[]> => {
   }>('');
 
   return respuesta.kpis;
+};
+
+export const consultarDetalleKpi = async (
+  kpiId: number
+): Promise<KpiDetalle> => {
+  const respuesta = await solicitarKpi<{
+    kpi: KpiDetalle;
+  }>(`/${validarId(kpiId)}`);
+
+  return respuesta.kpi;
 };
 
 export const consultarHistorialKpi = (
@@ -258,6 +274,18 @@ export const calcularPeriodoKpi = (
       body: JSON.stringify({}),
     }
   );
+
+export const listarMetasKpi = async (
+  kpiId: number
+): Promise<KpiMeta[]> => {
+  const respuesta = await solicitarKpi<{
+    kpi_id: number;
+    total: number;
+    metas: KpiMeta[];
+  }>(`/${validarId(kpiId)}/metas`);
+
+  return respuesta.metas;
+};
 
 export const crearMetaKpi = (
   kpiId: number,

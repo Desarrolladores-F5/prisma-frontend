@@ -11,6 +11,7 @@ import {
 import {
   crearVariableKpi,
   configurarFormulaKpi,
+  consultarDetalleKpi,
   listarVariablesKpi,
   type KpiVariable,
 } from '@/lib/kpisApi';
@@ -18,11 +19,13 @@ import {
 interface Props {
   kpiId: number;
   nombreKpi: string;
+  onVariableCreada: () => void;
 }
 
 export default function ConfiguracionKpi({
   kpiId,
   nombreKpi,
+  onVariableCreada,
 }: Props) {
   const [variables, setVariables] = useState<KpiVariable[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -45,16 +48,25 @@ export default function ConfiguracionKpi({
     setCargando(true);
     setError('');
 
-    listarVariablesKpi(kpiId)
-      .then(datos => {
-        if (vigente) setVariables(datos);
+    Promise.all([
+      listarVariablesKpi(kpiId),
+      consultarDetalleKpi(kpiId),
+    ])
+      .then(([datos, detalle]) => {
+        if (!vigente) return;
+
+        setVariables(datos);
+        setFormula(detalle.formula ?? '');
+        setVersionFormula(
+          detalle.formula ? detalle.version_formula : null
+        );
       })
       .catch(fallo => {
         if (vigente) {
           setError(
             fallo instanceof Error
               ? fallo.message
-              : 'No se pudieron cargar las variables.'
+              : 'No se pudo cargar la configuración del indicador.'
           );
         }
       })
@@ -124,6 +136,8 @@ export default function ConfiguracionKpi({
         respuesta.variable,
       ]);
 
+      onVariableCreada();
+
       setCodigo('');
       setNombreVariable('');
       setUnidadVariable('');
@@ -166,6 +180,7 @@ export default function ConfiguracionKpi({
         formulaLimpia
       );
 
+      setFormula(respuesta.kpi.formula);
       setVersionFormula(respuesta.kpi.version_formula);
       setMensaje(
         `Fórmula guardada correctamente. Versión ${respuesta.kpi.version_formula}.`
@@ -382,26 +397,26 @@ export default function ConfiguracionKpi({
             setFormula(evento.target.value)
           }
           placeholder="(REALIZADAS / PROGRAMADAS) * 100"
-          disabled={guardandoFormula}
+          disabled={guardandoFormula || cargando}
           spellCheck={false}
           className="w-full rounded-lg border px-3 py-2 font-mono text-sm"
         />
 
         <p className="text-xs text-gray-500">
-          El campo no muestra automáticamente una fórmula previamente
-          guardada. Si introduces otra fórmula, el backend verificará
-          la sintaxis y administrará su versión.
+          La fórmula vigente se recupera automáticamente al abrir
+          el indicador. Si la modificas y guardas, PRISMA validará
+          la expresión y administrará su versión.
         </p>
 
         {versionFormula !== null && (
           <p className="text-sm font-medium text-blue-700">
-            Última versión guardada en esta sesión: {versionFormula}
+            Versión vigente de la fórmula: {versionFormula}
           </p>
         )}
 
         <button
           type="submit"
-          disabled={guardandoFormula || variables.length === 0}
+          disabled={guardandoFormula || cargando || variables.length === 0}
           className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
         >
           {guardandoFormula ? (

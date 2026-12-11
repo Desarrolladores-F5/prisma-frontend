@@ -60,6 +60,7 @@ export default function PaginaKpis() {
   const [seleccionado, setSeleccionado] = useState<number | null>(null);
   const [historial, setHistorial] = useState<KpiHistorial | null>(null);
   const [revisionHistorial, setRevisionHistorial] = useState(0);
+  const [revisionVariables, setRevisionVariables] = useState(0);
 
   const cargarIndicadores = useCallback(async () => {
     setCargando(true);
@@ -309,6 +310,9 @@ export default function PaginaKpis() {
                 key={`configuracion-${kpiActual.id}`}
                 kpiId={kpiActual.id}
                 nombreKpi={kpiActual.nombre}
+                onVariableCreada={() =>
+                  setRevisionVariables(actual => actual + 1)
+                }
               />
             )}
 
@@ -317,6 +321,7 @@ export default function PaginaKpis() {
                 key={`operacion-${kpiActual.id}`}
                 kpiId={kpiActual.id}
                 historial={historial}
+                revisionVariables={revisionVariables}
                 onActualizado={() =>
                   setRevisionHistorial(actual => actual + 1)
                 }

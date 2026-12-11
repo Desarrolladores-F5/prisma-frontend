@@ -19,6 +19,7 @@ import {
   crearMetaKpi,
   crearPeriodoKpi,
   listarVariablesKpi,
+  listarMetasKpi,
   registrarValorKpi,
   type KpiCumplimiento,
   type KpiHistorial,
@@ -30,6 +31,7 @@ import {
 interface Props {
   kpiId: number;
   historial: KpiHistorial | null;
+  revisionVariables: number;
   onActualizado: () => void;
 }
 
@@ -47,6 +49,7 @@ const decimalValido = (valor: string): boolean =>
 export default function OperacionKpi({
   kpiId,
   historial,
+  revisionVariables,
   onActualizado,
 }: Props) {
   const [variables, setVariables] = useState<KpiVariable[]>([]);
@@ -75,6 +78,33 @@ export default function OperacionKpi({
 
   const [cumplimiento, setCumplimiento] =
     useState<KpiCumplimiento | null>(null);
+
+  const [metas, setMetas] = useState<KpiMeta[]>([]);
+  const [cargandoMetas, setCargandoMetas] = useState(true);
+  const [errorMetas, setErrorMetas] = useState('');
+
+  useEffect(() => {
+    let vigente = true;
+
+    setCargandoMetas(true);
+    setErrorMetas('');
+    setMetas([]);
+
+    listarMetasKpi(kpiId)
+      .then(datos => {
+        if (vigente) setMetas(datos);
+      })
+      .catch(fallo => {
+        if (vigente) setErrorMetas(errorLegible(fallo));
+      })
+      .finally(() => {
+        if (vigente) setCargandoMetas(false);
+      });
+
+    return () => {
+      vigente = false;
+    };
+  }, [kpiId]);
 
   const periodos = historial?.periodos ?? [];
 
@@ -105,7 +135,7 @@ export default function OperacionKpi({
     return () => {
       vigente = false;
     };
-  }, [kpiId]);
+  }, [kpiId, revisionVariables]);
 
   useEffect(() => {
     if (periodos.length === 0) {
@@ -330,12 +360,21 @@ export default function OperacionKpi({
     setProcesando(true);
 
     try {
-      await crearMetaKpi(kpiId, {
+      const respuesta = await crearMetaKpi(kpiId, {
         valor_objetivo: objetivo.trim(),
         criterio,
         fecha_inicio: metaInicio,
         fecha_fin: metaFin || null,
       });
+
+      setMetas(actuales =>
+        [respuesta.meta, ...actuales.filter(
+          meta => meta.id !== respuesta.meta.id
+        )].sort((a, b) =>
+          b.fecha_inicio.localeCompare(a.fecha_inicio) ||
+          b.id - a.id
+        )
+      );
 
       setObjetivo('');
       setMetaInicio('');
@@ -577,6 +616,56 @@ export default function OperacionKpi({
               </p>
             ) : null}
           </>
+        )}
+      </div>
+
+      <div className="space-y-3 border-t pt-5">
+        <h3 className="flex items-center gap-2 font-semibold">
+          <Target size={18} className="text-blue-700" />
+          Metas registradas
+        </h3>
+
+        {cargandoMetas ? (
+          <p role="status" className="text-sm text-gray-500">
+            Consultando metas registradas...
+          </p>
+        ) : errorMetas ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            No se pudieron consultar las metas: {errorMetas}
+          </p>
+        ) : metas.length === 0 ? (
+          <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
+            Este indicador todavía no tiene metas registradas.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {metas.map(meta => (
+              <div
+                key={meta.id}
+                className="rounded-lg border border-gray-200 bg-gray-50 p-4"
+              >
+                <p className="font-semibold text-gray-800">
+                  Objetivo: {meta.valor_objetivo}
+                </p>
+                <p className="mt-1 text-sm text-gray-600">
+                  Criterio:{' '}
+                  {meta.criterio === 'mayor_igual'
+                    ? 'Mayor o igual a la meta'
+                    : meta.criterio === 'menor_igual'
+                      ? 'Menor o igual a la meta'
+                      : 'Igual a la meta'}
+                </p>
+                <p className="mt-1 text-sm text-gray-600">
+                  Vigencia: {meta.fecha_inicio}
+                  {' a '}
+                  {meta.fecha_fin ?? 'sin fecha de término'}
+                </p>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
