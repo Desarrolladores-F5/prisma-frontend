@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { obtenerRolDesdeToken, obtenerNombreDesdeToken } from '@/lib/validate-role';
 import { useLogout } from '@/hooks/useLogout';
 import { obtenerTotalEntregasPorResolver } from '@/lib/empresasExternasApi';
+import { listarKpis } from '@/lib/kpisApi';
 
 import {
   obtenerTotalUsuarios,
@@ -48,6 +49,7 @@ export default function AdminDashboard() {
   const [totalFormularios, setTotalFormularios] = useState(0);
   const [totalExamenes, setTotalExamenes] = useState(0);
   const [totalEstadisticas, setTotalEstadisticas] = useState(0);
+  const [totalKpis, setTotalKpis] = useState<number | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -81,6 +83,19 @@ export default function AdminDashboard() {
 
     const controlador = new AbortController();
     setEntregasPorResolver('cargando');
+    setTotalKpis(null);
+
+    listarKpis()
+      .then(kpis => {
+        if (!controlador.signal.aborted) {
+          setTotalKpis(kpis.length);
+        }
+      })
+      .catch(() => {
+        if (!controlador.signal.aborted) {
+          setTotalKpis(null);
+        }
+      });
 
     obtenerTotalEntregasPorResolver(controlador.signal)
       .then(total => {
@@ -150,7 +165,7 @@ export default function AdminDashboard() {
         <Link href="/admin/dashboard/kpis" className="block">
           <DashboardCard
             title="Indicadores KPI"
-            value="Ver módulo"
+            value={totalKpis === null ? '—' : totalKpis.toString()}
             icon="📊"
             accentRole={accentRole}
           />

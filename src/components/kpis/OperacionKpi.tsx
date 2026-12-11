@@ -643,7 +643,9 @@ export default function OperacionKpi({
                 className="rounded-lg border border-gray-200 bg-gray-50 p-4"
               >
                 <p className="font-semibold text-gray-800">
-                  Objetivo: {meta.valor_objetivo}
+                  Objetivo: {new Intl.NumberFormat('es-CL', {
+                    maximumFractionDigits: 6,
+                  }).format(Number(meta.valor_objetivo))}
                 </p>
                 <p className="mt-1 text-sm text-gray-600">
                   Criterio:{' '}
