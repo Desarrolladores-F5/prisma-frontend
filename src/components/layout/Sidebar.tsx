@@ -59,6 +59,7 @@ const groupedLinks = [
     title: 'Monitoreo y Configuración',
     links: [
       { href: '/admin/dashboard/estadisticas', label: 'Estadísticas', icon: BarChart2 },
+      { href: '/admin/dashboard/kpis', label: 'Indicadores KPI', icon: BarChart2 },
       { href: '/admin/dashboard/historial', label: 'Historial de Cambios', icon: History },
       { href: '/admin/dashboard/comentarios', label: 'Comentarios', icon: MessageCircle },
     ]
