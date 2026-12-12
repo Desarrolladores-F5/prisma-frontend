@@ -7,9 +7,14 @@ import { obtenerCapacitacionesDisponibles } from '@/lib/api';
 interface Props {
   refrescar?: boolean;
   onResponder?: (capacitacion: any) => void;
+  onVerVideo?: (capacitacion: any) => void;
 }
 
-export default function TablaCapacitacionesTrabajador({ refrescar, onResponder }: Props) {
+export default function TablaCapacitacionesTrabajador({
+  refrescar,
+  onResponder,
+  onVerVideo,
+}: Props) {
   const router = useRouter();
   const [capacitaciones, setCapacitaciones] = useState<any[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -67,7 +72,7 @@ export default function TablaCapacitacionesTrabajador({ refrescar, onResponder }
                       : '—'}
                   </td>
                   <td className="p-2">
-                    {new Date(cap.fecha).toLocaleDateString('es-CL')}
+                    {new Date(cap.fecha).toLocaleDateString('es-CL', { timeZone: 'UTC' })}
                   </td>
                   <td className="p-2">{cap.descripcion}</td>
                   <td className="p-2 text-center space-x-2">
@@ -82,7 +87,17 @@ export default function TablaCapacitacionesTrabajador({ refrescar, onResponder }
                       </a>
                     )}
 
-                    {!yaRespondido && (
+                    {cap.video_url && (
+                      <button
+                        type="button"
+                        className="bg-blue-600 text-white px-2 py-1 rounded text-sm hover:bg-blue-700"
+                        onClick={() => onVerVideo?.(cap)}
+                      >
+                        Ver Video
+                      </button>
+                    )}
+
+                    {examen && !yaRespondido && (
                       <button
                         className="bg-green-600 text-white px-2 py-1 rounded text-sm hover:bg-green-700"
                         onClick={() => onResponder?.(cap)}

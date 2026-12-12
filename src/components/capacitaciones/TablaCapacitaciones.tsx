@@ -78,7 +78,12 @@ export default function TablaCapacitaciones({ refrescar, onEditar, onEliminado }
             <tr key={cap.id} className="border-t hover:bg-gray-50">
               <td className="p-2">{cap.id}</td>
               <td className="p-2">{cap.titulo}</td>
-              <td className="p-2">{format(new Date(cap.fecha), 'dd-MM-yyyy')}</td>
+              <td className="p-2">{new Date(cap.fecha).toLocaleDateString('es-CL', {
+                timeZone: 'UTC',
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+              })}</td>
               <td className="p-2">
                 {cap.usuario?.nombre && cap.usuario?.apellido
                   ? `${cap.usuario.nombre} ${cap.usuario.apellido}`

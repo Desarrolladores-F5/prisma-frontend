@@ -22,6 +22,7 @@ export default function FormularioCapacitacion({ capacitacion, onGuardado }: Pro
   const [form, setForm] = useState({
     titulo: '',
     descripcion: '',
+    video_url: '',
     fecha: '',
     usuario_id: '',
     faena_id: '',
@@ -64,6 +65,7 @@ export default function FormularioCapacitacion({ capacitacion, onGuardado }: Pro
       setForm({
         titulo: capacitacion.titulo || '',
         descripcion: capacitacion.descripcion || '',
+        video_url: capacitacion.video_url || '',
         fecha: capacitacion.fecha?.substring(0, 10) || '',
         usuario_id: capacitacion.usuario_id || '',
         faena_id: capacitacion.faena_id || '',
@@ -101,6 +103,7 @@ export default function FormularioCapacitacion({ capacitacion, onGuardado }: Pro
         setForm({
           titulo: '',
           descripcion: '',
+          video_url: '',
           fecha: '',
           usuario_id: '',
           faena_id: '',
@@ -157,6 +160,28 @@ export default function FormularioCapacitacion({ capacitacion, onGuardado }: Pro
           className="w-full border p-2 rounded"
           rows={3}
         />
+      </div>
+
+      <div className="md:col-span-2">
+        <label
+          htmlFor="video_url"
+          className="block text-sm font-medium mb-1"
+        >
+          Enlace de YouTube (opcional)
+        </label>
+        <input
+          id="video_url"
+          type="url"
+          name="video_url"
+          value={form.video_url}
+          onChange={handleChange}
+          placeholder="https://www.youtube.com/watch?v=..."
+          maxLength={512}
+          className="w-full border p-2 rounded"
+        />
+        <p className="text-xs text-gray-500 mt-1">
+          Pega el enlace del video. No necesitas subir archivos.
+        </p>
       </div>
 
       <div>
